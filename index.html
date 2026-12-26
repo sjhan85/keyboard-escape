@@ -2,9 +2,17 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="키보드탈출">
+<meta name="theme-color" content="#05060f">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
 <title>쭌's 키보드탈출</title>
-<meta name="claude:search" content="쭌's 키보드탈출: 거대한 키보드 자판 위를 앞으로 달리고 점프하는 3D 게임. 메인 페이지에서 시작하기를 누르고 들어간다. 캐릭터를 뒤에서 따라가는 화면으로, 걸을 때마다 스피드가 1씩 오르고 러닝머신과 꼬리, 날개, 펫, 환생으로 더 빨라져서 맨 아랫줄부터 Esc 키까지 30단계를 통과해 탈출하고, 16단계부터는 길이 왼쪽·오른쪽으로 꺾인다. 시작할 때 이름과 얼굴색·몸색을 정하고, 유리 바닥 버튼, 비밀 기지와 선물 상자, 관리자 모드, 이름별 순위표가 있고, 우주·숲속·바다 배경을 고르고 음악을 켜고 끌 수 있다. 화면은 태블릿 비율(4:3)이다. 밤하늘 같은 남색 배경에 크림색 키캡과 색색 조명이 빛난다. A 3D third-person +1 speed incremental obby runner on keyboard keys.">
+<meta name="claude:search" content="쭌's 키보드탈출: 거대한 키보드 자판 위를 앞으로 달리고 점프하는 3D 게임. 메인 페이지에서 시작하기를 누르고 들어간다. 터치 기기에서는 화면을 끌어서 달리고 점프 버튼으로 뛰며, 홈 화면에 추가하면 꽉 찬 화면으로 열린다. 캐릭터를 뒤에서 따라가는 화면으로, 걸을 때마다 스피드가 1씩 오르고 러닝머신과 꼬리, 날개, 펫, 환생으로 더 빨라져서 맨 아랫줄부터 Esc 키까지 30단계를 통과해 탈출하고, 16단계부터는 길이 왼쪽·오른쪽으로 꺾인다. 시작할 때 이름과 얼굴색·몸색을 정하고, 유리 바닥 버튼, 비밀 기지와 선물 상자, 관리자 모드, 이름별 순위표가 있고, 우주·숲속·바다 배경을 고르고 음악을 켜고 끌 수 있다. 화면은 태블릿 비율(4:3)이다. 밤하늘 같은 남색 배경에 크림색 키캡과 색색 조명이 빛난다. A 3D third-person +1 speed incremental obby runner on keyboard keys.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <style>
@@ -16,8 +24,12 @@
   color-scheme:dark;
 }
 html,body{height:100%;margin:0;overflow:hidden;background:#05060f;color:var(--cap);font-family:var(--body)}
-body{display:flex;align-items:center;justify-content:center}
-#app{position:relative;width:100%;height:100%;overflow:hidden;flex:none;user-select:none;-webkit-user-select:none;background:linear-gradient(#1d2050,#12143a 65%,#090a1c)}
+body{display:flex;align-items:center;justify-content:center;box-sizing:border-box;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);touch-action:none;overscroll-behavior:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+#bg{position:fixed;inset:0;touch-action:none}
+#ui{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none}
+#ui>section,#ui .hud.tr{pointer-events:auto}
+input{-webkit-user-select:text;user-select:text}
+#app{position:relative;z-index:1;width:100%;height:100%;overflow:hidden;flex:none;user-select:none;-webkit-user-select:none;background:linear-gradient(#1d2050,#12143a 65%,#090a1c)}
 #game{display:block;width:100%;height:100%;touch-action:none;outline:none}
 button{font-family:var(--display);cursor:pointer}
 button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
@@ -27,12 +39,15 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
 .key-btn.lock{opacity:.55}
 .key-btn kbd{font-family:var(--display);font-size:12px;opacity:.55;margin-left:4px}
 @media (pointer:coarse){.key-btn kbd{display:none}}
+body.touch .key-btn kbd{display:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div id="bg"></div>
 <div id="app">
 <canvas id="game" tabindex="-1" aria-label="키보드 자판 위를 앞으로 달리는 3D 게임 화면"></canvas>
+<div id="ui">
 
 <style>
 .hud{position:absolute;top:12px;display:flex;gap:8px;pointer-events:none}
@@ -46,6 +61,17 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
 .chip.speed .sub{flex-basis:100%;font-size:14px;color:var(--mint)}
 .hud .row{display:flex;gap:8px;flex-wrap:wrap}
 #app.title .hud,#app.title .track{visibility:hidden}
+#btnMenu{display:none}
+#app.compact .hud.tr .key-btn{display:none}
+#app.compact #btnMenu{display:inline-block;font-size:22px;padding:9px 18px 7px}
+.menu-list{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.menu-list .key-btn{font-size:20px;padding:14px 8px 12px}
+#app.compact #help ul{display:none}
+#app.compact #help{padding:14px 18px}
+.touch-tip{display:none}
+body.touch .touch-tip{display:block;margin:10px 0 14px;font-size:15px}
+body.touch .keys{display:none}
+.panel,.card{touch-action:pan-y}
 .chip.admin{background:var(--hot);border-color:transparent}
 .chip.admin strong{font-size:16px;color:#fff}
 .chip[hidden]{display:none}
@@ -53,7 +79,6 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
 .track-line{position:relative;flex:1;height:8px;border-radius:4px;background:rgba(255,255,255,.14)}
 .track-line i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--glow);width:0}
 .track-line b{position:absolute;top:-4px;width:16px;height:16px;margin-left:-8px;border-radius:5px;background:#ffd84a;border-bottom:3px solid #e2a91c;box-sizing:border-box;left:0}
-@media (max-width:640px){.track{display:none}.chip.speed strong{font-size:30px}}
 #toasts{position:absolute;top:92px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:6px;align-items:center;pointer-events:none;width:min(88vw,520px)}
 .toast{background:var(--cap);color:var(--ink);font-family:var(--display);font-size:17px;padding:8px 16px;border-radius:12px;border-bottom:4px solid var(--cap-shade);text-align:center;animation:pop .25s ease-out}
 @keyframes pop{from{transform:translateY(-8px);opacity:0}to{transform:none;opacity:1}}
@@ -73,6 +98,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
 </div>
 <div class="track" aria-hidden="true"><div class="track-line"><i id="trackFill"></i><b id="trackMe"></b></div><span>Esc</span></div>
 <div class="hud tr">
+  <button class="key-btn" id="btnMenu" type="button">메뉴<kbd>M</kbd></button>
   <button class="key-btn" id="btnShop" type="button">상점<kbd>E</kbd></button>
   <button class="key-btn" id="btnWarp" type="button">이동<kbd>T</kbd></button>
   <button class="key-btn" id="btnFloor" type="button">바닥 만들기<kbd>F</kbd></button>
@@ -82,28 +108,6 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
   <button class="key-btn" id="btnExit" type="button">나가기</button>
 </div>
 <div id="toasts" aria-live="polite"></div>
-
-<style>
-.touch{position:absolute;left:0;right:0;bottom:14px;display:none;justify-content:space-between;align-items:flex-end;padding:0 16px;pointer-events:none}
-.touch.on{display:flex}
-@media (pointer:coarse){.touch{display:flex}}
-.pad{display:grid;grid-template-columns:repeat(3,62px);grid-template-rows:60px 60px;gap:8px}
-.touch button{pointer-events:auto;touch-action:none;font-size:24px;opacity:.88;padding:0}
-#tFwd{grid-column:2;grid-row:1}
-#tLeft{grid-column:1;grid-row:2}
-#tBack{grid-column:2;grid-row:2}
-#tRight{grid-column:3;grid-row:2}
-.touch #tJump{width:112px;height:78px;font-size:22px}
-</style>
-<div class="touch" id="touch">
-  <div class="pad">
-    <button class="key-btn" id="tFwd" type="button" aria-label="앞으로 달리기">▲</button>
-    <button class="key-btn" id="tLeft" type="button" aria-label="왼쪽으로">◀</button>
-    <button class="key-btn" id="tBack" type="button" aria-label="뒤로">▼</button>
-    <button class="key-btn" id="tRight" type="button" aria-label="오른쪽으로">▶</button>
-  </div>
-  <button class="key-btn" id="tJump" type="button">점프</button>
-</div>
 
 <style>
 .panel{position:absolute;top:0;right:0;bottom:0;width:min(380px,94vw);background:var(--panel);border-left:1px solid var(--line);padding:16px;box-sizing:border-box;overflow-y:auto;backdrop-filter:blur(6px)}
@@ -137,6 +141,18 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
   <p>스피드를 0으로 되돌리는 대신, 한 걸음에 얻는 스피드가 영원히 늘어나요. 한 번 하면 2배, 두 번 하면 3배!</p>
   <div class="item"><span id="rebirthInfo">필요 스피드 3,000</span><button class="key-btn" id="btnRebirth" type="button">환생하기</button></div>
   <button class="reset" id="btnReset" type="button">처음부터 다시 하기</button>
+</section>
+<section class="panel" id="menu" hidden aria-label="메뉴">
+  <header><h2>메뉴</h2><button class="key-btn" id="menuClose" type="button">닫기</button></header>
+  <div class="menu-list">
+    <button class="key-btn" id="mShop" type="button">상점</button>
+    <button class="key-btn" id="mWarp" type="button">이동</button>
+    <button class="key-btn" id="mFloor" type="button">바닥</button>
+    <button class="key-btn" id="mRank" type="button">순위</button>
+    <button class="key-btn" id="mAdmin" type="button">관리자</button>
+    <button class="key-btn" id="mSettings" type="button">설정</button>
+    <button class="key-btn" id="mExit" type="button">나가기</button>
+  </div>
 </section>
 <section class="panel" id="rank" hidden aria-label="순위">
   <header><h2>순위</h2><button class="key-btn" id="rankClose" type="button">닫기<kbd>Esc</kbd></button></header>
@@ -186,6 +202,9 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
     <button class="key-btn" id="themeForest" type="button">숲속</button>
     <button class="key-btn" id="themeSea" type="button">바다</button>
   </div>
+  <h3>화면</h3>
+  <div class="item"><span>전체 화면</span><button class="key-btn" id="btnFull" type="button">켜기</button></div>
+  <p>휴대폰·태블릿에서는 브라우저의 공유 메뉴에서 "홈 화면에 추가"를 고른 다음, 그 아이콘으로 열면 주소창 없이 꽉 찬 화면이 돼요.</p>
   <h3>소리</h3>
   <div class="item"><span>음악</span><button class="key-btn" id="btnMusic" type="button">켬</button></div>
   <div class="item"><span>효과음</span><button class="key-btn" id="btnSound" type="button">켬</button></div>
@@ -225,15 +244,15 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
 .mainpage{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:16px;box-sizing:border-box;text-align:center;background:radial-gradient(ellipse at 50% 45%,rgba(11,12,34,.2),rgba(11,12,34,.8))}
 .mainpage[hidden]{display:none}
 .logo{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-end;gap:8px;margin:0;font-weight:400}
-.logo span{font-family:var(--display);font-size:clamp(30px,8.5vmin,66px);line-height:1;background:var(--cap);color:var(--ink);border-bottom:.16em solid var(--cap-shade);border-radius:.24em;padding:.16em .26em .1em;min-width:.9em;animation:keydrop .5s cubic-bezier(.2,1.4,.4,1) backwards}
+.logo span{font-family:var(--display);font-size:62px;line-height:1;background:var(--cap);color:var(--ink);border-bottom:.16em solid var(--cap-shade);border-radius:.24em;padding:.16em .26em .1em;min-width:.9em;animation:keydrop .5s cubic-bezier(.2,1.4,.4,1) backwards}
 .logo span:nth-child(1){background:var(--glow);border-bottom-color:#d69c12}
-.logo span:nth-child(2){font-size:clamp(20px,5vmin,40px);margin-right:.5em}
+.logo span:nth-child(2){font-size:36px;margin-right:.5em}
 .logo span:nth-child(7){background:var(--hot);color:#fff;border-bottom-color:#b92d45}
 .logo span:nth-child(2){animation-delay:.07s}.logo span:nth-child(3){animation-delay:.14s}.logo span:nth-child(4){animation-delay:.21s}
 .logo span:nth-child(5){animation-delay:.28s}.logo span:nth-child(6){animation-delay:.35s}.logo span:nth-child(7){animation-delay:.42s}
 @keyframes keydrop{from{transform:translateY(-60px);opacity:0}}
-.mainpage .tag{margin:0;font-family:var(--display);font-size:clamp(16px,3.2vmin,22px);color:var(--mint);text-shadow:0 2px 0 rgba(0,0,0,.4)}
-.mainpage .key-btn{font-size:clamp(22px,4.6vmin,32px);padding:.45em 1.5em .35em;background:var(--glow);border-bottom-color:#d69c12;border-bottom-width:7px;border-radius:14px}
+.mainpage .tag{margin:0;font-family:var(--display);font-size:21px;color:var(--mint);text-shadow:0 2px 0 rgba(0,0,0,.4)}
+.mainpage .key-btn{font-size:30px;padding:.45em 1.5em .35em;background:var(--glow);border-bottom-color:#d69c12;border-bottom-width:7px;border-radius:14px}
 #mainNote{margin:0;color:var(--hot);font-size:15px}
 </style>
 <section class="mainpage" id="main" hidden>
@@ -248,6 +267,7 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
     <li>달릴수록 스피드가 올라서 더 빨리 달리고 더 멀리 뛰어요.</li>
     <li>30단계를 지나 맨 끝의 빨간 Esc 키를 밟으면 탈출 성공! 16단계부터는 길이 옆으로 꺾여요.</li>
   </ul>
+  <p class="touch-tip">화면을 손가락으로 끌면 그쪽으로 달리고, 점프 버튼으로 뛰어요.</p>
   <div class="keys"><span><i>W</i>나 <i>↑</i> 앞으로</span><span><i>A</i><i>D</i>나 <i>←</i><i>→</i> 옆으로</span><span><i>Space</i> 점프</span></div>
   <div class="who">
     <label for="playerName">내 이름</label>
@@ -280,6 +300,25 @@ button:focus-visible{outline:3px solid var(--glow);outline-offset:2px}
   <button class="key-btn" id="btnAgain" type="button">계속 달리기</button>
 </section>
 </div>
+</div>
+
+<style>
+/* 터치 기기: 화면을 끌어서 달리고, 점프 버튼은 화면 오른쪽 아래(가로로 든 휴대폰에서는 게임 창 바깥 여백)에 둬요 */
+#tJump{position:fixed;z-index:5;right:max(14px,env(safe-area-inset-right));bottom:max(18px,env(safe-area-inset-bottom));width:clamp(72px,19vmin,116px);height:clamp(72px,19vmin,116px);border-radius:50%;padding:0;font-size:clamp(17px,4.4vmin,24px);opacity:.9;display:none;touch-action:none}
+#joy{position:fixed;z-index:4;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;border:3px solid rgba(255,255,255,.45);background:rgba(255,255,255,.08);display:none;pointer-events:none}
+#joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(244,239,230,.85)}
+#joyHint{position:fixed;z-index:4;left:max(18px,env(safe-area-inset-left));bottom:max(22px,env(safe-area-inset-bottom));width:clamp(84px,22vmin,130px);height:clamp(84px,22vmin,130px);border-radius:50%;border:3px dashed rgba(255,255,255,.4);color:rgba(255,255,255,.78);font-family:var(--display);font-size:clamp(12px,3vmin,16px);line-height:1.3;display:none;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+body.touch #tJump{display:block}
+body.touch #joyHint{display:flex}
+body.touch.moved #joyHint,body.ui-open #joyHint,body.ui-open #tJump{display:none}
+#rotate{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:#0b0c22;color:var(--cap);font-family:var(--display);font-size:22px;text-align:center}
+#rotate b{font-size:64px;font-weight:400;color:var(--glow);line-height:1}
+body.touch.portrait #rotate{display:flex}
+</style>
+<button class="key-btn" id="tJump" type="button">점프</button>
+<div id="joy" aria-hidden="true"><i id="joyKnob"></i></div>
+<div id="joyHint" aria-hidden="true">끌어서<br>달리기</div>
+<div id="rotate"><b>↻</b>화면을 가로로 돌려 주세요</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -1280,15 +1319,24 @@ function floatText(s){
   if (!camera) return;
   const v = new THREE.Vector3(p.x, p.y + 2.9 * p.vis, -p.d).project(camera);
   const el = document.createElement('div'); el.className = 'float'; el.textContent = s;
-  el.style.left = ((v.x * 0.5 + 0.5) * cw + (Math.random() - 0.5) * 60) + 'px'; el.style.top = ((-v.y * 0.5 + 0.5) * ch) + 'px';
+  el.style.left = (((v.x * 0.5 + 0.5) * cw + (Math.random() - 0.5) * 60) / uiScale) + 'px'; el.style.top = ((-v.y * 0.5 + 0.5) * ch / uiScale) + 'px';
   $('floats').appendChild(el); setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 800);
 }
 
-// 게임 창은 태블릿 비율(4:3)로 맞춰요
+// 게임 창은 어느 기기에서나 태블릿 비율(4:3)로 맞추고, 조작판은 창 크기에 비례해서 같이 커지고 줄어들어요
+let uiScale = 1, rotateOn = false;
 function fitStage(){
-  const W0 = document.documentElement.clientWidth, H0 = document.documentElement.clientHeight, w = Math.floor(Math.min(W0, H0 * 4 / 3));
-  $('app').style.width = w + 'px'; $('app').style.height = Math.floor(w * 3 / 4) + 'px';
-  $('app').classList.toggle('narrow', w < 520);
+  const cs = getComputedStyle(document.body), pad = n => parseFloat(cs[n]) || 0;
+  const W0 = window.innerWidth - pad('paddingLeft') - pad('paddingRight'), H0 = window.innerHeight - pad('paddingTop') - pad('paddingBottom');
+  const w = Math.max(160, Math.floor(Math.min(W0, H0 * 4 / 3))), h = Math.floor(w * 3 / 4), app = $('app'), ui = $('ui');
+  app.style.width = w + 'px'; app.style.height = h + 'px';
+  uiScale = Math.max(0.75, Math.min(1.15, w / 900));
+  ui.style.width = (w / uiScale) + 'px'; ui.style.height = (h / uiScale) + 'px'; ui.style.transform = 'scale(' + uiScale + ')';
+  app.classList.toggle('narrow', w / uiScale < 540);
+  app.classList.toggle('compact', w < 700);                    // 작은 화면: 위쪽 버튼을 '메뉴' 하나로
+  const portrait = window.innerHeight > window.innerWidth * 1.05;
+  document.body.classList.toggle('portrait', portrait);         // 터치 기기를 세로로 들면 돌려 달라고 안내
+  rotateOn = portrait && document.body.classList.contains('touch');
 }
 fitStage();
 function resize(){
@@ -1301,6 +1349,8 @@ function resize(){
   camera.aspect = cw / ch; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize);
+addEventListener('orientationchange', () => setTimeout(resize, 250));
+if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
 
 const petPos = {x:0, y:2, d:-12};
 function render(dt){
@@ -1547,12 +1597,14 @@ function setAdminTrophy(n, fromInput){
   if (!fromInput) $('adminTrophy').value = String(S.trophies);
   save(); renderAdmin();
 }
-const MODALS = ['shop', 'warp', 'rank', 'admin', 'settings', 'main', 'help', 'win', 'gift', 'confirm'];
+const MODALS = ['menu', 'shop', 'warp', 'rank', 'admin', 'settings', 'main', 'help', 'win', 'gift', 'confirm'];
 const locked = () => ['main', 'help', 'win', 'gift', 'confirm'].some(n => !$(n).hidden);   // 버튼을 눌러야만 닫히는 창
 let resetArmed = false;
 function openModal(id){
   MODALS.forEach(n => { $(n).hidden = n !== id; });
   $('app').classList.toggle('title', id === 'help' || id === 'main');
+  document.body.classList.add('ui-open');
+  if (id === 'menu') $('mFloor').textContent = $('btnFloorText').textContent;
   modal = 1; inp.f = inp.b = inp.l = inp.r = inp.jump = false;
   if (id === 'shop'){ renderShop(); resetArmed = false; $('btnReset').textContent = '처음부터 다시 하기'; }
   if (id === 'warp') renderWarp();
@@ -1563,6 +1615,7 @@ function openModal(id){
 function closeModals(){
   MODALS.forEach(n => { $(n).hidden = true; });
   $('app').classList.remove('title');
+  document.body.classList.remove('ui-open');
   modal = 0; if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
   try { cv.focus({preventScroll:true}); } catch (e) {}
 }
@@ -1592,10 +1645,30 @@ $('btnStart').addEventListener('click', beginGame);
 $('btnAgain').addEventListener('click', () => { teleport(0); closeModals(); });
 function syncSettings(){
   $('btnSound').textContent = S.muted ? '끔' : '켬'; $('btnMusic').textContent = S.music ? '켬' : '끔';
+  $('btnFull').textContent = standalone() ? '켜져 있어요' : fsEl() ? '끄기' : '켜기'; $('btnFull').disabled = standalone();
   [['themeSpace', 'space'], ['themeForest', 'forest'], ['themeSea', 'sea']].forEach(q => { $(q[0]).classList.toggle('on', S.theme === q[1]); $(q[0]).setAttribute('aria-pressed', String(S.theme === q[1])); });
 }
 function setTheme(t){ S.theme = t; applyTheme(); syncSettings(); save(); }
 $('btnSettings').addEventListener('click', () => togglePanel('settings'));
+// 작은 화면용 메뉴
+$('btnMenu').addEventListener('click', () => togglePanel('menu'));
+$('menuClose').addEventListener('click', closeModals);
+[['mShop', 'shop'], ['mWarp', 'warp'], ['mRank', 'rank'], ['mAdmin', 'admin'], ['mSettings', 'settings'], ['mExit', 'confirm']].forEach(q => $(q[0]).addEventListener('click', () => { initAudio(); openModal(q[1]); }));
+$('mFloor').addEventListener('click', () => { initAudio(); closeModals(); toggleFloor(); });
+// 전체 화면: 아이패드·안드로이드·PC는 버튼으로, 아이폰은 홈 화면에 추가해서 열어야 해요
+const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
+const standalone = () => !!(window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone === true;
+function toggleFull(){
+  const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen, exit = document.exitFullscreen || document.webkitExitFullscreen;
+  const fail = () => toast('여기서는 버튼으로 전체 화면을 켤 수 없어요. 홈 화면에 추가해서 열어 주세요.');
+  try {
+    if (fsEl()){ if (exit) exit.call(document); }
+    else if (!req) fail();
+    else { const r = req.call(el); if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }, fail); }
+  } catch (e) { fail(); }
+}
+$('btnFull').addEventListener('click', toggleFull);
+['fullscreenchange', 'webkitfullscreenchange'].forEach(n => document.addEventListener(n, () => { syncSettings(); resize(); }));
 $('settingsClose').addEventListener('click', closeModals);
 $('themeSpace').addEventListener('click', () => setTheme('space'));
 $('themeForest').addEventListener('click', () => setTheme('forest'));
@@ -1658,7 +1731,7 @@ $('adminTrophy').addEventListener('input', e => {
 
 // ── 키보드 · 터치 ───────────────────────────────────────
 const KEYMAP = {KeyW:'f', ArrowUp:'f', KeyS:'b', ArrowDown:'b', KeyA:'l', ArrowLeft:'l', KeyD:'r', ArrowRight:'r'};
-const PANELKEY = {KeyE:'shop', KeyT:'warp', KeyG:'admin', KeyQ:'rank', KeyO:'settings'};
+const PANELKEY = {KeyE:'shop', KeyT:'warp', KeyG:'admin', KeyQ:'rank', KeyO:'settings', KeyM:'menu'};
 addEventListener('keydown', e => {
   const c = e.code;
   if (e.target && e.target.tagName === 'INPUT'){
@@ -1694,16 +1767,40 @@ function hold(id, down, up){
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(n => el.addEventListener(n, () => up && up()));
   el.addEventListener('contextmenu', e => e.preventDefault());
 }
-[['tFwd', 'f'], ['tBack', 'b'], ['tLeft', 'l'], ['tRight', 'r']].forEach(q => hold(q[0], () => { inp[q[1]] = true; }, () => { inp[q[1]] = false; }));
 hold('tJump', () => { if (!modal){ p.buf = 0.15; inp.jump = true; } }, () => { inp.jump = false; });
-addEventListener('touchstart', () => $('touch').classList.add('on'), {once:true, passive:true});
+// 터치로 달리기: 화면 아무 데나 손가락을 대고 끌면 그쪽으로 달려요 (보이지 않는 조이스틱)
+const joy = {id:null, x:0, y:0};
+function setTouch(){ if (!document.body.classList.contains('touch')){ document.body.classList.add('touch'); fitStage(); } }
+if (window.matchMedia && matchMedia('(pointer:coarse)').matches) setTouch();
+addEventListener('touchstart', setTouch, {once:true, passive:true});
+function joyStart(e){
+  if (e.pointerType === 'mouse' || joy.id !== null || modal) return;
+  e.preventDefault(); initAudio(); setTouch();
+  joy.id = e.pointerId; joy.x = e.clientX; joy.y = e.clientY;
+  try { e.currentTarget.setPointerCapture(e.pointerId); } catch (err) {}
+  const j = $('joy'); j.style.left = joy.x + 'px'; j.style.top = joy.y + 'px'; j.style.display = 'block'; $('joyKnob').style.transform = '';
+  document.body.classList.add('moved');
+}
+function joyMove(e){
+  if (e.pointerId !== joy.id) return;
+  const dx = e.clientX - joy.x, dy = e.clientY - joy.y, m = Math.hypot(dx, dy), R = 56, k = m > R ? R / m : 1;
+  $('joyKnob').style.transform = 'translate(' + dx * k + 'px,' + dy * k + 'px)';
+  const on = m > 14, ux = on ? dx / m : 0, uy = on ? dy / m : 0;
+  inp.l = ux < -0.38; inp.r = ux > 0.38; inp.f = uy < -0.38; inp.b = uy > 0.38;
+}
+function joyEnd(e){
+  if (e.pointerId !== joy.id) return;
+  joy.id = null; $('joy').style.display = 'none'; inp.f = inp.b = inp.l = inp.r = false;
+}
+[cv, $('bg')].forEach(el => { el.addEventListener('pointerdown', joyStart); el.addEventListener('contextmenu', e => e.preventDefault()); });
+addEventListener('pointermove', joyMove); addEventListener('pointerup', joyEnd); addEventListener('pointercancel', joyEnd);
 cv.addEventListener('pointerdown', () => { initAudio(); });
 
 // ── 시작 ────────────────────────────────────────────────
 let last = 0;
 function frame(now){
   const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
-  if (!modal){ const n = Math.max(1, Math.ceil(dt * 120)); for (let i = 0; i < n; i++) step(dt / n); }
+  if (!modal && !rotateOn){ const n = Math.max(1, Math.ceil(dt * 120)); for (let i = 0; i < n; i++) step(dt / n); }
   else time += dt;
   render(dt); hud();
   requestAnimationFrame(frame);

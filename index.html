@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="build" content="2026.12.26-12">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -257,12 +258,14 @@ body.touch .keys{display:none}
 .mainpage .tag{margin:0;font-family:var(--display);font-size:21px;color:var(--mint);text-shadow:0 2px 0 rgba(0,0,0,.4)}
 .mainpage .key-btn{font-size:30px;padding:.45em 1.5em .35em;background:var(--glow);border-bottom-color:#d69c12;border-bottom-width:7px;border-radius:14px}
 #mainNote{margin:0;color:var(--hot);font-size:15px}
+#buildTag{position:absolute;right:14px;bottom:10px;margin:0;font-family:var(--display);font-size:13px;opacity:.55}
 </style>
 <section class="mainpage" id="main" hidden>
   <h1 class="logo" aria-label="쭌's 키보드탈출"><span>쭌</span><span>'s</span><span>키</span><span>보</span><span>드</span><span>탈</span><span>출</span></h1>
   <p class="tag">걸음마다 스피드 +1 · Esc 키까지 30단계</p>
   <button class="key-btn" id="btnEnter" type="button">시작하기</button>
   <p id="mainNote" hidden></p>
+  <p id="buildTag"></p>
 </section>
 <section class="card" id="help" hidden>
   <h1>쭌's 키보드탈출<span>걸음마다 스피드 +1</span></h1>
@@ -1086,7 +1089,7 @@ function buildScene(){
       });
       flat(w, len, new THREE.MeshLambertMaterial({map:t.tex}), cx, 0.01, cd);
       box(w + 0.8, 0.3, len + 0.8, glow(STAGES[pl.cp].color, 0.55), cx, -h - 0.3, cd);
-      const s = pl.sc, fx = pl.x0 + 0.9 * s, fd = pl.d0 + len * 0.25;
+      const s = pl.sc * 0.8, fx = pl.x0 + 0.9 * s, fd = pl.d1 - 0.9 * s;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09 * s, 0.09 * s, 3.4 * s, 8), lam('#f4efe6'));
       pole.position.set(fx, 1.7 * s, -fd); scene.add(pole);
       const shape = new THREE.Shape(); shape.moveTo(0, 0); shape.lineTo(1.6 * s, -0.55 * s); shape.lineTo(0, -1.1 * s);
@@ -1843,6 +1846,18 @@ function start(d){
   try { document.fonts.load('40px Jua').then(once, once); } catch (e) {}
   setTimeout(once, 1500);
 }
+// 버전: 메인 페이지 오른쪽 아래에 보여 주고, 켤 때마다 사이트에 더 새 버전이 있으면 한 번 새로 불러와요.
+// (브라우저가 예전 파일을 기억하고 있어도 새 버전이 뜨게 하려는 것)
+const BUILD = (document.querySelector('meta[name="build"]') || {}).content || '';
+$('buildTag').textContent = '버전 ' + BUILD;
+try {
+  if (/^https?:$/.test(location.protocol) && !sessionStorage.getItem('kb-updated')){
+    fetch(location.pathname + '?t=' + Date.now(), {cache:'no-store'}).then(r => r.ok ? r.text() : '').then(t => {
+      const m = t.match(/<meta name="build" content="([^"]+)"/);
+      if (m && m[1] !== BUILD){ sessionStorage.setItem('kb-updated', '1'); location.replace(location.pathname + '?b=' + encodeURIComponent(m[1])); }
+    }).catch(() => {});
+  }
+} catch (e) {}
 if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => ({S, lastCp}));
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 })();

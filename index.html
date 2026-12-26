@@ -3,7 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="build" content="2026.12.26-12">
+<meta name="build" content="2026.12.26-14">
+<script>
+// 카카오톡 같은 앱 안의 브라우저에서 열리면 전체 화면이 안 되므로, 바깥 브라우저(사파리·크롬)로 넘겨요.
+(function(){
+  var ua = navigator.userAgent || '', url = location.href.split('#')[0], android = /Android/i.test(ua);
+  var kind = /KAKAOTALK/i.test(ua) ? 'kakao' : /NAVER\(inapp|Instagram|FBAN|FBAV|Line\//i.test(ua) ? 'other' : '';
+  var intent = 'intent://' + url.replace(/^https?:\/\//i, '') + '#Intent;scheme=https;package=com.android.chrome;end';
+  function open(){
+    if (kind === 'kakao'){
+      location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
+      if (android) setTimeout(function(){ if (!document.hidden) location.href = intent; }, 1500);   // 안 넘어갔으면 크롬으로 한 번 더
+    } else if (android) location.href = intent;
+  }
+  window.__inapp = {kind:kind, android:android, open:open};
+  var once = false;
+  try { once = !!sessionStorage.getItem('kb-out'); sessionStorage.setItem('kb-out', '1'); } catch (e) {}
+  if (kind === 'kakao' && !once && /^https?:$/.test(location.protocol)) open();
+})();
+</script>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -212,6 +230,7 @@ body.touch .keys{display:none}
   <h3>소리</h3>
   <div class="item"><span>음악</span><button class="key-btn" id="btnMusic" type="button">켬</button></div>
   <div class="item"><span>효과음</span><button class="key-btn" id="btnSound" type="button">켬</button></div>
+  <div class="item"><span>진동<small>안드로이드 휴대폰에서만 느껴져요</small></span><button class="key-btn" id="btnHaptic" type="button">켬</button></div>
 </section>
 <section class="panel" id="warp" hidden aria-label="이동">
   <header><h2>이동</h2><button class="key-btn" id="warpClose" type="button">닫기<kbd>Esc</kbd></button></header>
@@ -234,6 +253,9 @@ body.touch .keys{display:none}
 .who input{min-width:0;font-family:var(--display);font-size:20px;padding:6px 10px;border-radius:10px;border:2px solid var(--line);background:#0d0e22;color:var(--cap)}
 .who input:focus{outline:none;border-color:var(--glow)}
 .swatches{display:flex;flex-wrap:wrap;gap:7px}
+.kinds{display:flex;flex-wrap:wrap;gap:6px}
+.kind-btn{font-size:15px;line-height:1.2;padding:5px 9px 3px;border-radius:9px;border:0;border-bottom:4px solid var(--cap-shade);background:var(--cap);color:var(--ink)}
+.kind-btn.on{background:var(--glow);border-bottom-color:#d69c12}
 .swatch{width:28px;height:28px;border-radius:9px;border:2px solid rgba(255,255,255,.25);padding:0}
 .swatch.on{border-color:#fff;box-shadow:0 0 0 3px var(--glow)}
 .swatch.none{background:#0d0e22;color:var(--cap);font-family:var(--display);font-size:15px;line-height:1}
@@ -258,12 +280,15 @@ body.touch .keys{display:none}
 .mainpage .tag{margin:0;font-family:var(--display);font-size:21px;color:var(--mint);text-shadow:0 2px 0 rgba(0,0,0,.4)}
 .mainpage .key-btn{font-size:30px;padding:.45em 1.5em .35em;background:var(--glow);border-bottom-color:#d69c12;border-bottom-width:7px;border-radius:14px}
 #mainNote{margin:0;color:var(--hot);font-size:15px}
+#iosTip{margin:0;max-width:560px;font-size:16px;color:var(--cap);background:rgba(0,0,0,.35);border-radius:12px;padding:8px 14px}
+#iosTip[hidden]{display:none}
 #buildTag{position:absolute;right:14px;bottom:10px;margin:0;font-family:var(--display);font-size:13px;opacity:.55}
 </style>
 <section class="mainpage" id="main" hidden>
   <h1 class="logo" aria-label="쭌's 키보드탈출"><span>쭌</span><span>'s</span><span>키</span><span>보</span><span>드</span><span>탈</span><span>출</span></h1>
   <p class="tag">걸음마다 스피드 +1 · Esc 키까지 30단계</p>
   <button class="key-btn" id="btnEnter" type="button">시작하기</button>
+  <p id="iosTip" hidden>아이폰은 사파리의 공유 버튼 → "홈 화면에 추가"로 열면 꽉 찬 화면이 돼요.</p>
   <p id="mainNote" hidden></p>
   <p id="buildTag"></p>
 </section>
@@ -278,6 +303,8 @@ body.touch .keys{display:none}
   <div class="who">
     <label for="playerName">내 이름</label>
     <input id="playerName" type="text" maxlength="8" autocomplete="off" placeholder="이름을 써 주세요">
+    <span id="kindLabel">캐릭터</span>
+    <div class="kinds" id="kindPick" role="group" aria-labelledby="kindLabel"></div>
     <span id="faceLabel">얼굴색</span>
     <div class="swatches" id="faceColors" role="group" aria-labelledby="faceLabel"></div>
     <span id="bodyLabel">몸색</span>
@@ -320,11 +347,27 @@ body.touch.moved #joyHint,body.ui-open #joyHint,body.ui-open #tJump{display:none
 #rotate{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:24px;background:#0b0c22;color:var(--cap);font-family:var(--display);font-size:22px;text-align:center}
 #rotate b{font-size:64px;font-weight:400;color:var(--glow);line-height:1}
 body.touch.portrait #rotate{display:flex}
+#inapp{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(5,6,15,.86)}
+#inapp[hidden]{display:none}
+.inapp-box{max-width:420px;max-height:100%;overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:20px 22px;text-align:center;font-size:15px;line-height:1.55}
+.inapp-box b{display:block;font-family:var(--display);font-weight:400;font-size:24px;color:var(--glow)}
+.inapp-box p{margin:10px 0}
+.inapp-box .key-btn{font-size:20px;padding:10px 22px 8px;background:var(--glow);border-bottom-color:#d69c12}
+.inapp-box .reset{margin-top:6px}
 </style>
 <button class="key-btn" id="tJump" type="button">점프</button>
 <div id="joy" aria-hidden="true"><i id="joyKnob"></i></div>
 <div id="joyHint" aria-hidden="true">끌어서<br>달리기</div>
 <div id="rotate"><b>↻</b>화면을 가로로 돌려 주세요</div>
+<div id="inapp" hidden>
+  <div class="inapp-box">
+    <b>바깥 브라우저에서 열어 주세요</b>
+    <p id="inappText">이 화면에서는 전체 화면이 안 돼요. 사파리나 크롬에서 열면 꽉 찬 화면으로 할 수 있어요.</p>
+    <button class="key-btn" id="inappOpen" type="button">브라우저로 열기</button>
+    <p id="inappHelp">버튼으로 안 넘어가면, 화면의 ⋮ 또는 공유 버튼에서 "다른 브라우저로 열기"를 눌러 주세요.</p>
+    <button class="reset" id="inappStay" type="button">그냥 여기서 하기</button>
+  </div>
+</div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -562,7 +605,8 @@ const defaults = () => ({speed:0, trophies:0, rebirth:0, owned:TRAILS.map((t, i)
   shoeOwned:SHOES.map((t, i) => i === 0), shoe:0,
   maxCp:0, escapes:0, time:0, best:0, muted:false, tipSink:false, tipMove:false,
   floor:false, admin:false, adminSpeed:100000, realSpeed:0, secret:false,
-  name:'', face:FACE_COLORS[0], body:BODY_COLORS[0], totalSpeed:0, chest:false, theme:'space', music:true,
+  name:'', face:FACE_COLORS[1], body:BODY_COLORS[0], totalSpeed:0, chest:false, theme:'sea', music:true,
+  kind:'kid', haptic:true, themeSet:false,
   hat:HAT_COLORS[1], secret2:false, chest2:false, v30:true, floorOk:false});
 let S = defaults();
 let lastCp = 0;
@@ -580,6 +624,8 @@ function load(d){
   if (base.trophies >= FLOOR_COST) base.floorOk = true;
   if (!base.floorOk) base.floor = false;
   if (base.hat !== '' && !okColor(base.hat)) base.hat = HAT_COLORS[1];
+  if (!isKind(base.kind)) base.kind = 'kid';
+  if (!base.themeSet) base.theme = 'sea';   // 배경을 직접 고른 적이 없으면 기본은 바다
   base.maxCp = Math.max(0, Math.min(LAST_CP, base.maxCp | 0));
   base.adminSpeed = Math.max(0, Math.min(MAX_SPEED, base.adminSpeed));
   base.speed = Math.max(0, Math.min(MAX_SPEED, base.speed)); base.realSpeed = Math.max(0, Math.min(MAX_SPEED, base.realSpeed));
@@ -688,6 +734,8 @@ function musicSync(){
   }
 }
 document.addEventListener('visibilitychange', () => { if (!ac) return; try { (document.hidden ? ac.suspend() : ac.resume()).catch(() => {}); } catch (e) {} });
+// 살짝 떨리는 진동. 터치 기기에서만, 설정에서 켜 둔 경우에만 울려요.
+function buzz(pat){ if (!S.haptic || !navigator.vibrate || !document.body.classList.contains('touch')) return; try { navigator.vibrate(pat); } catch (e) {} }
 function tune(notes, gap){ notes.forEach((f, i) => setTimeout(() => tone(f, 0.16, 'triangle', 0.07), i * gap)); }
 function keySound(label, soft){ let h = 0; for (const c of String(label)) h = (h * 31 + c.charCodeAt(0)) % 997; tone(300 + (h % 12) * 38, 0.07, 'triangle', soft ? 0.035 : 0.07); }
 
@@ -745,7 +793,7 @@ function addSteps(dist, millMult){
 function reachCp(k){
   if (lastCp === k - 1){
     const r = STAGES[k - 1].reward;
-    S.trophies += r; toast(k + '단계 통과! 트로피 +' + fmt(r)); tune([523, 659, 784], 90);
+    S.trophies += r; toast(k + '단계 통과! 트로피 +' + fmt(r)); tune([523, 659, 784], 90); buzz([18, 40, 18]);
   }
   lastCp = k; if (k > S.maxCp) S.maxCp = k; save();
 }
@@ -757,7 +805,7 @@ function escapeWorld(){
   const m = Math.floor(S.best / 60), s = Math.floor(S.best % 60);
   $('winTime').textContent = '첫 탈출까지 ' + (m ? m + '분 ' : '') + s + '초';
   $('winCount').textContent = '탈출 ' + S.escapes + '번째';
-  tune([523, 659, 784, 1047, 784, 1047, 1319], 110);
+  tune([523, 659, 784, 1047, 784, 1047, 1319], 110); buzz([30, 60, 30, 60, 80]);
   burst(60);
   openModal('win');
 }
@@ -767,7 +815,7 @@ function touchPlat(pl, landed){
     if (pl.type === 'sink' && !S.tipSink){ S.tipSink = true; toast('분홍 키는 밟으면 떨어져요. 얼른 다음 키로!'); }
     if (pl.type === 'move' && !S.tipMove){ S.tipMove = true; toast('하늘색 키는 위아래로 움직여요.'); }
   } else if (landed) tone(180, 0.05, 'triangle', 0.05);
-  if (landed){ p.squash = 0.6; burst(4, true); }
+  if (landed){ p.squash = 0.6; burst(4, true); buzz(6); }
   if (pl.kind === 'cp') reachCp(pl.cp);
   else if (pl.kind === 'esc') escapeWorld();
   else if (pl.kind === 'lobby' || pl.kind === 'mill' || pl.kind === 'secret' || pl.kind === 'island'){
@@ -783,6 +831,7 @@ function touchPlat(pl, landed){
 function giftPopup(title, body){ $('giftTitle').textContent = title; $('giftText').textContent = body; openModal('gift'); }
 function jump(power, air){
   p.vy = T.jumpV * SHOES[S.shoe].jump * power; p.on = null; p.coy = 0; p.buf = 0; p.squash = -0.5; p.cell = '';
+  buzz(air ? 12 : 8);
   if (air){ tone(520, 0.14, 'sine', 0.07, 900); for (let i = 0; i < 6; i++) spark(p.x + (Math.random() - 0.5) * 1.6, p.y + 1.2, p.d, (Math.random() - 0.5) * 3, -2 - Math.random() * 2, (Math.random() - 0.5) * 3, 0.5, WINGS[S.wing].color, 0.7); }
   else tone(420, 0.12, 'sine', 0.07, 680);
 }
@@ -846,7 +895,7 @@ function step(dt){
     const edge = g.sign * g.pos - HW;
     if (g.sign * prev <= edge + 1e-4 && g.sign * cur > edge){
       if (isD){ p.d = g.sign * edge; p.vd = 0; } else { p.x = g.sign * edge; p.vx = 0; }
-      if (gateToastT <= 0){ gateToastT = 3; toast('필요 스피드 ' + fmt(g.need) + ' · 러닝머신에서 스피드를 더 올리고 오세요!'); tone(120, 0.1, 'square', 0.05); }
+      if (gateToastT <= 0){ buzz(25); gateToastT = 3; toast('필요 스피드 ' + fmt(g.need) + ' · 러닝머신에서 스피드를 더 올리고 오세요!'); tone(120, 0.1, 'square', 0.05); }
     }
   }
   // 옆면: 윗면보다 한참 아래에서는 키 옆면에 막혀요. 유리 바닥에서는 점프해서 올라가야 해요.
@@ -880,7 +929,7 @@ function step(dt){
     const b = p.on.base, sec = W.secrets[b];
     if (Math.hypot(p.x - sec.chest.x, p.d - sec.chest.d) < 2.1 * sec.s){
       S[CHEST_FLAG[b]] = true; S.trophies += sec.reward; save();
-      tune([523, 659, 784, 1047, 1319], 90); burst(50);
+      tune([523, 659, 784, 1047, 1319], 90); burst(50); buzz([20, 50, 20, 50, 40]);
       giftPopup('선물 상자를 열었어요!', (S.name || '준희') + '의 ' + (b ? '두 번째 ' : '') + '비밀 기지에서 선물을 받았어요. 선물은 트로피 ' + fmt(sec.reward) + '개! 상점에서 날개나 펫, 꼬리를 살 수 있어요.');
     }
   }
@@ -888,7 +937,7 @@ function step(dt){
     const pl = p.on, al = pl.adir === 'f' ? p.d - pl.d0 : pl.adir === 'l' ? pl.x1 - p.x : p.x - pl.x0;
     p.prog = Math.max(0, pl.s0 + al);
   }
-  if (p.y < -16){ tone(300, 0.3, 'sawtooth', 0.05, 70); respawn(lastCp); }
+  if (p.y < -16){ tone(300, 0.3, 'sawtooth', 0.05, 70); buzz(45); respawn(lastCp); }
   p.squash *= Math.pow(0.0005, dt);
   if (curMill >= 0 || Math.hypot(p.vx, p.vd) > 0.8){
     const want = curMill >= 0 && Math.abs(p.vx) < 1 && p.vd > -1 ? 0 : Math.atan2(-p.vx, p.vd);
@@ -1184,35 +1233,16 @@ function buildScene(){
     millViews.push({b, beltMat, i});
   });
 
-  // 주인공: J 키캡 머리
+  // 주인공: 머리가 크고 동글동글한 캐릭터 다섯 가지 (동글이·곰돌이·토끼·고양이·공룡)
   playerG = new THREE.Group();
   shoeMat = new THREE.MeshLambertMaterial({color:C(SHOES[0].color)});
-  const legGeo = new THREE.BoxGeometry(0.3, 0.75, 0.3); legGeo.translate(0, -0.375, 0);
-  legs = [-0.22, 0.22].map(x => {
-    const m = new THREE.Mesh(legGeo, lam('#f4efe6')); m.position.set(x, 0.8, 0);
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.18, 0.48), shoeMat); shoe.position.set(0, -0.72, -0.09); m.add(shoe);
-    playerG.add(m); return m;
-  });
-  const mk = () => new THREE.MeshLambertMaterial({color:C('#ffffff')});
-  const back = canvasTex(128, 108, () => {});
-  look = {torso:mk(), arm:mk(), side:mk(), top:mk(), back:new THREE.MeshLambertMaterial({map:back.tex}), face:new THREE.MeshLambertMaterial({map:faceTex('#ffffff')}), backTex:back, letter:''};
-  const torso = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.72, 0.46), look.torso); torso.position.y = 1.16; playerG.add(torso);
-  const armGeo = new THREE.BoxGeometry(0.22, 0.66, 0.22); armGeo.translate(0, -0.33, 0);
-  arms = [-0.53, 0.53].map(x => { const m = new THREE.Mesh(armGeo, look.arm); m.position.set(x, 1.48, 0); playerG.add(m); return m; });
-  const head = new THREE.Mesh(new THREE.BoxGeometry(1.02, 0.86, 0.92), [look.side, look.side, look.top, look.side, look.back, look.face]);
-  head.position.y = 1.97; playerG.add(head);
-  // 캡모자: 머리 위 둥근 부분과 앞으로 나온 챙
-  look.hatMat = mk();
-  const crown = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.34, 0.98), look.hatMat); crown.position.set(0, 2.5, 0);
-  const brim = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.56), look.hatMat); brim.position.set(0, 2.37, -0.72);
-  const knob = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.1, 0.2), look.hatMat); knob.position.set(0, 2.72, 0);
-  look.hat = [crown, brim, knob]; look.hat.forEach(m => playerG.add(m));
-  applyLook(S.face, S.body, S.name, S.hat);
+  look = {key:'', avatar:null};
+  applyLook(S.face, S.body, S.name, S.hat, S.kind);
   // 날개: 등 뒤에 두 장
   wingMat = new THREE.MeshLambertMaterial({color:C('#ffffff'), side:THREE.DoubleSide, emissive:C('#333333')});
   wings = [-1, 1].map(sgn => {
     const geo = new THREE.BoxGeometry(1.0, 0.62, 0.06); geo.translate(sgn * 0.5, 0.1, 0);
-    const m = new THREE.Mesh(geo, wingMat); m.position.set(sgn * 0.14, 1.3, 0.27);
+    const m = new THREE.Mesh(geo, wingMat); m.position.set(sgn * 0.12, 1.12, 0.37);
     const tip = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.4, 0.06), wingMat); tip.position.set(sgn * 1.1, -0.15, 0); m.add(tip);
     playerG.add(m); return m;
   });
@@ -1235,19 +1265,100 @@ function buildScene(){
   }
 }
 // 얼굴색·몸색을 바꾸고, 머리 뒤에 이름 첫 글자를 새겨요
-function applyLook(face, body, name, hat){
-  if (!look) return;
-  look.face.color.set(face); look.back.color.set(face); look.arm.color.set(face);
-  look.side.color.set(face).multiplyScalar(0.86); look.top.color.set(face).lerp(C('#ffffff'), 0.3);
-  look.torso.color.set(body);
-  look.hat.forEach(m => { m.visible = !!hat; }); if (hat) look.hatMat.color.set(hat);
-  const letter = (Array.from(cleanName(name))[0] || 'J').toUpperCase();
-  if (look.letter !== letter){
-    look.letter = letter; const g = look.backTex.g;
-    g.fillStyle = '#d2d2d2'; g.fillRect(0, 0, 128, 108); g.fillStyle = '#ffffff'; rrect(g, 8, 8, 112, 92, 16); g.fill();
-    text(g, letter, 64, 58, 72, 'rgba(45,35,10,0.62)');
-    look.backTex.tex.needsUpdate = true;
+// 캐릭터 만들기. 앞쪽은 -z. kind: kid(동글이) | bear(곰돌이) | bunny(토끼) | cat(고양이) | dino(공룡)
+const KIND_LIST = [['kid', '동글이'], ['bear', '곰돌이'], ['bunny', '토끼'], ['cat', '고양이'], ['dino', '공룡']];
+const isKind = k => KIND_LIST.some(q => q[0] === k);
+let SPH = null;
+function makeChar(kind, face, body, hat, letter){
+  const L = h => new THREE.MeshLambertMaterial({color:C(h)}), g = new THREE.Group();
+  if (!SPH) SPH = new THREE.SphereGeometry(1, 26, 18);
+  const ball = (mat, sx, sy, sz, x, y, z, par) => { const m = new THREE.Mesh(SPH, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); (par || g).add(m); return m; };
+  const skin = L(face), shirt = L(body), dark = L('#2a2233'), white = L('#ffffff');
+  const blush = new THREE.MeshLambertMaterial({color:C('#ff8fa8'), transparent:true, opacity:0.75});
+  const lighter = new THREE.MeshLambertMaterial({color:C(face).lerp(C('#ffffff'), 0.55)});
+  const darker = new THREE.MeshLambertMaterial({color:C(face).multiplyScalar(0.72)});
+  // 다리와 신발 (엉덩이를 축으로 흔들어요)
+  const legsG = [-0.2, 0.2].map(x => {
+    const leg = new THREE.Group(); leg.position.set(x, 0.5, 0);
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.14, 0.42, 12), kind === 'kid' ? white : skin); c.position.y = -0.24; leg.add(c);
+    ball(shoeMat, 0.2, 0.12, 0.28, 0, -0.42, -0.07, leg);
+    g.add(leg); return leg;
+  });
+  // 몸통(옷)과 팔 (어깨를 축으로 흔들어요)
+  ball(shirt, 0.47, 0.5, 0.41, 0, 0.86, 0);
+  const armsG = [-1, 1].map(sgn => {
+    const arm = new THREE.Group(); arm.position.set(sgn * 0.44, 1.12, 0); arm.rotation.z = sgn * 0.35;
+    ball(shirt, 0.13, 0.26, 0.13, 0, -0.2, 0, arm); ball(skin, 0.12, 0.12, 0.12, 0, -0.46, 0, arm);
+    g.add(arm); return arm;
+  });
+  // 등에 이름 첫 글자
+  const lt = canvasTex(128, 128, (x) => text(x, letter, 64, 70, 88, 'rgba(255,255,255,0.94)'));
+  const tag = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.5), new THREE.MeshBasicMaterial({map:lt.tex, transparent:true}));
+  tag.position.set(0, 0.9, 0.415); g.add(tag);
+  // 큰 머리와 얼굴: 큼직한 눈, 반짝임, 분홍 볼, 웃는 입
+  const HY = 1.9;
+  ball(skin, 0.74, 0.68, 0.7, 0, HY, 0);
+  [-1, 1].forEach(sgn => {
+    ball(dark, 0.098, 0.135, 0.055, sgn * 0.27, HY + 0.045, -0.648);
+    ball(white, 0.038, 0.042, 0.022, sgn * 0.27 - 0.032, HY + 0.1, -0.702);
+    ball(blush, 0.11, 0.07, 0.04, sgn * 0.46, HY - 0.16, -0.545);
+  });
+  const smile = new THREE.Mesh(new THREE.TorusGeometry(0.085, 0.022, 8, 14, Math.PI), dark); smile.rotation.z = Math.PI; smile.position.set(0, HY - 0.13, -0.69); g.add(smile);
+  if (kind === 'kid'){
+    const hair = new THREE.Mesh(new THREE.SphereGeometry(1, 26, 14, 0, Math.PI * 2, 0, 1.5), L('#5a3a22'));
+    hair.scale.set(0.77, 0.71, 0.73); hair.position.set(0, HY, 0.03); hair.rotation.x = hat ? 0.62 : 0.42; g.add(hair);
+    [-1, 1].forEach(sgn => ball(skin, 0.1, 0.12, 0.08, sgn * 0.74, HY - 0.05, 0));
+  } else if (kind === 'bear'){
+    [-1, 1].forEach(sgn => { ball(skin, 0.22, 0.22, 0.14, sgn * 0.52, HY + 0.56, 0); ball(lighter, 0.12, 0.12, 0.08, sgn * 0.52, HY + 0.56, -0.09); });
+    ball(lighter, 0.27, 0.2, 0.14, 0, HY - 0.15, -0.62); ball(dark, 0.07, 0.05, 0.04, 0, HY - 0.07, -0.76);
+    smile.position.set(0, HY - 0.17, -0.76); smile.scale.setScalar(0.7);
+    ball(skin, 0.12, 0.12, 0.12, 0, 0.6, 0.4);
+  } else if (kind === 'bunny'){
+    [-1, 1].forEach(sgn => { const e = ball(skin, 0.14, 0.5, 0.09, sgn * 0.27, HY + 1.0, 0.02); e.rotation.z = -sgn * 0.14; const i = ball(blush, 0.07, 0.36, 0.05, sgn * 0.27, HY + 0.98, -0.055); i.rotation.z = -sgn * 0.14; });
+    ball(dark, 0.045, 0.035, 0.03, 0, HY - 0.06, -0.7); smile.scale.setScalar(0.7);
+    ball(white, 0.15, 0.15, 0.15, 0, 0.62, 0.42);
+  } else if (kind === 'cat'){
+    [-1, 1].forEach(sgn => {
+      const e = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.36, 4), skin); e.position.set(sgn * 0.44, HY + 0.68, 0); e.rotation.y = Math.PI / 4; e.rotation.z = -sgn * 0.25; g.add(e);
+      const i = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.22, 4), blush); i.position.set(sgn * 0.43, HY + 0.64, -0.08); i.rotation.y = Math.PI / 4; i.rotation.z = -sgn * 0.25; g.add(i);
+      [0.05, -0.06].forEach(dy => { const w = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.018, 0.018), dark); w.position.set(sgn * 0.54, HY - 0.14 + dy, -0.5); w.rotation.z = sgn * dy * 3; w.rotation.y = -sgn * 0.5; g.add(w); });
+    });
+    ball(L('#ff8fa8'), 0.045, 0.035, 0.03, 0, HY - 0.05, -0.7); smile.scale.setScalar(0.7);
+    const tail = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.7, 10), skin); tail.position.set(0.16, 0.86, 0.52); tail.rotation.x = -0.9; tail.rotation.z = -0.4; g.add(tail);
+    ball(skin, 0.09, 0.09, 0.09, 0.3, 1.1, 0.74);
+  } else if (kind === 'dino'){
+    ball(skin, 0.36, 0.26, 0.3, 0, HY - 0.17, -0.52);
+    [-1, 1].forEach(sgn => ball(dark, 0.03, 0.03, 0.02, sgn * 0.12, HY - 0.09, -0.8));
+    smile.position.set(0, HY - 0.25, -0.79); smile.scale.setScalar(1.1);
+    for (let i = 0; i < 4; i++){ const sp = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.26, 4), darker); const a = -0.5 + i * 0.5; sp.position.set(0, HY + Math.cos(a) * 0.72, Math.sin(a) * 0.72 + 0.08); sp.rotation.x = a; g.add(sp); }
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.8, 10), skin); tail.position.set(0, 0.66, 0.6); tail.rotation.x = 1.9; g.add(tail);
+    ball(lighter, 0.3, 0.34, 0.1, 0, 0.84, -0.34);
   }
+  // 캡모자
+  if (hat){
+    const hm = L(hat);
+    const crown = new THREE.Mesh(new THREE.SphereGeometry(1, 26, 12, 0, Math.PI * 2, 0, 0.98), hm); crown.scale.set(0.78, 0.73, 0.74); crown.position.set(0, HY + 0.02, 0.02); crown.rotation.x = 0.16; g.add(crown);
+    const brim = ball(hm, 0.44, 0.045, 0.3, 0, HY + 0.44, -0.68); brim.rotation.x = 0.12;
+    ball(hm, 0.07, 0.05, 0.07, 0, HY + 0.76, 0.1);
+  }
+  g.userData = {legs:legsG, arms:armsG};
+  return g;
+}
+// 캐릭터 종류·색·모자·이름 첫 글자가 바뀌면 새로 만들어요
+function applyLook(face, body, name, hat, kind){
+  if (!look) return;
+  const letter = (Array.from(cleanName(name))[0] || 'J').toUpperCase(), key = [kind, face, body, hat, letter].join('|');
+  if (look.key === key) return;
+  look.key = key;
+  if (look.avatar){
+    playerG.remove(look.avatar);
+    look.avatar.traverse(o => {
+      if (o.geometry && o.geometry !== SPH) o.geometry.dispose();
+      if (o.material && o.material !== shoeMat){ if (o.material.map) o.material.map.dispose(); o.material.dispose(); }
+    });
+  }
+  look.avatar = makeChar(isKind(kind) ? kind : 'kid', face, body, hat, letter);
+  playerG.add(look.avatar); legs = look.avatar.userData.legs; arms = look.avatar.userData.arms;
 }
 function applyTheme(){
   if (!renderer) return;
@@ -1413,11 +1524,11 @@ function render(dt){
   // 주인공
   playerG.position.set(p.x, p.y, -p.d); playerG.rotation.y = p.yaw;
   p.vis += (Math.pow(1 / zoneNow().zoom, 0.6) - p.vis) * Math.min(1, dt * 3);
-  const ps = 0.9 * p.vis;
+  const ps = 0.85 * p.vis;
   playerG.scale.set(ps * (1 + p.squash * 0.2), ps * (1 - p.squash * 0.22), ps * (1 + p.squash * 0.2));
   const sw = p.on ? (running ? Math.sin(p.phase) * 0.95 : 0) : 0.7;
   legs[0].rotation.x = sw; legs[1].rotation.x = -sw; arms[0].rotation.x = -sw * 0.9; arms[1].rotation.x = sw * 0.9;
-  if (!p.on){ arms[0].rotation.z = -0.9; arms[1].rotation.z = 0.9; } else { arms[0].rotation.z = arms[1].rotation.z = 0; }
+  const az = p.on ? 0.35 : 1.25; arms[0].rotation.z = -az; arms[1].rotation.z = az;   // 뛰어오르면 두 팔을 번쩍
   const hasWing = S.wing > 0;
   wings[0].visible = wings[1].visible = hasWing;
   if (hasWing){
@@ -1558,7 +1669,12 @@ function renderRank(){
   if (!rows.length){ const e = document.createElement('p'); e.textContent = '아직 달린 사람이 없어요.'; list.appendChild(e); }
 }
 // 시작 카드: 이름, 얼굴색, 몸색
-const draft = {face:FACE_COLORS[0], body:BODY_COLORS[0], hat:HAT_COLORS[1]};
+const draft = {face:FACE_COLORS[1], body:BODY_COLORS[0], hat:HAT_COLORS[1], kind:'kid'};
+KIND_LIST.forEach(q => {
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'kind-btn'; b.id = 'kind-' + q[0]; b.textContent = q[1];
+  b.addEventListener('click', () => { draft.kind = q[0]; syncStart(); });
+  $('kindPick').appendChild(b);
+});
 const PICKS = [['faceColors', FACE_COLORS, 'face', '얼굴색 '], ['bodyColors', BODY_COLORS, 'body', '몸색 '], ['hatColors', HAT_COLORS, 'hat', '모자 색 ']];
 PICKS.forEach(q => q[1].forEach((c, i) => {
   const b = document.createElement('button'); b.type = 'button'; b.className = 'swatch'; b.id = q[0] + '-' + i;
@@ -1568,15 +1684,17 @@ PICKS.forEach(q => q[1].forEach((c, i) => {
 }));
 function syncStart(){
   PICKS.forEach(q => q[1].forEach((c, i) => { const on = c === draft[q[2]]; $(q[0] + '-' + i).classList.toggle('on', on); $(q[0] + '-' + i).setAttribute('aria-pressed', String(on)); }));
+  KIND_LIST.forEach(q => { const on = q[0] === draft.kind; $('kind-' + q[0]).classList.toggle('on', on); $('kind-' + q[0]).setAttribute('aria-pressed', String(on)); });
   const nm = cleanName($('playerName').value);
   $('btnStart').textContent = !nm ? '시작' : (nm === S.name || findPlayer(nm) || (legacy && !roster.list.length)) ? '이어서 달리기' : '새로 시작';
-  applyLook(draft.face, draft.body, nm, draft.hat);
+  applyLook(draft.face, draft.body, nm, draft.hat, draft.kind);
 }
 function showStart(fresh){
   const nm = fresh ? '' : (S.name || roster.last || ''), pf = fresh ? null : (S.name ? S : findPlayer(nm));
   $('playerName').value = nm;
-  draft.face = pf && okColor(pf.face) ? pf.face : FACE_COLORS[0]; draft.body = pf && okColor(pf.body) ? pf.body : BODY_COLORS[0];
+  draft.face = pf && okColor(pf.face) ? pf.face : FACE_COLORS[1]; draft.body = pf && okColor(pf.body) ? pf.body : BODY_COLORS[0];
   draft.hat = pf && (pf.hat === '' || okColor(pf.hat)) ? pf.hat : HAT_COLORS[1];
+  draft.kind = pf && isKind(pf.kind) ? pf.kind : 'kid';
   $('helpNote').hidden = true;
   openModal('help'); syncStart();
 }
@@ -1594,13 +1712,13 @@ function beginGame(){
     S.name = nm; lastCp = 0; W.floor.off = !S.floor; respawn(0);
     syncSettings(); applyTheme(); musicSync();
   }
-  S.face = draft.face; S.body = draft.body; S.hat = draft.hat; applyLook(S.face, S.body, S.name, S.hat);
+  S.face = draft.face; S.body = draft.body; S.hat = draft.hat; S.kind = draft.kind; applyLook(S.face, S.body, S.name, S.hat, S.kind);
   save(); closeModals();
   toast(S.name + ', 출발!');
 }
 $('playerName').addEventListener('input', () => {
   const pf = findPlayer(cleanName($('playerName').value));
-  if (pf){ if (okColor(pf.face)) draft.face = pf.face; if (okColor(pf.body)) draft.body = pf.body; if (pf.hat === '' || okColor(pf.hat)) draft.hat = pf.hat; }
+  if (pf){ if (okColor(pf.face)) draft.face = pf.face; if (okColor(pf.body)) draft.body = pf.body; if (pf.hat === '' || okColor(pf.hat)) draft.hat = pf.hat; if (isKind(pf.kind)) draft.kind = pf.kind; }
   $('helpNote').hidden = true; syncStart();
 });
 function setAdminTrophy(n, fromInput){
@@ -1655,11 +1773,11 @@ $('adminClose').addEventListener('click', closeModals);
 $('btnStart').addEventListener('click', beginGame);
 $('btnAgain').addEventListener('click', () => { teleport(0); closeModals(); });
 function syncSettings(){
-  $('btnSound').textContent = S.muted ? '끔' : '켬'; $('btnMusic').textContent = S.music ? '켬' : '끔';
+  $('btnSound').textContent = S.muted ? '끔' : '켬'; $('btnMusic').textContent = S.music ? '켬' : '끔'; $('btnHaptic').textContent = S.haptic ? '켬' : '끔';
   $('btnFull').textContent = standalone() ? '켜져 있어요' : fsEl() ? '끄기' : '켜기'; $('btnFull').disabled = standalone();
   [['themeSpace', 'space'], ['themeForest', 'forest'], ['themeSea', 'sea']].forEach(q => { $(q[0]).classList.toggle('on', S.theme === q[1]); $(q[0]).setAttribute('aria-pressed', String(S.theme === q[1])); });
 }
-function setTheme(t){ S.theme = t; applyTheme(); syncSettings(); save(); }
+function setTheme(t){ S.theme = t; S.themeSet = true; applyTheme(); syncSettings(); save(); }
 $('btnSettings').addEventListener('click', () => togglePanel('settings'));
 // 작은 화면용 메뉴
 $('btnMenu').addEventListener('click', () => togglePanel('menu'));
@@ -1669,15 +1787,25 @@ $('mFloor').addEventListener('click', () => { initAudio(); closeModals(); toggle
 // 전체 화면: 아이패드·안드로이드·PC는 버튼으로, 아이폰은 홈 화면에 추가해서 열어야 해요
 const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement || null;
 const standalone = () => !!(window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches)) || navigator.standalone === true;
-function toggleFull(){
+function toggleFull(quiet){
   const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen, exit = document.exitFullscreen || document.webkitExitFullscreen;
-  const fail = () => toast('여기서는 버튼으로 전체 화면을 켤 수 없어요. 홈 화면에 추가해서 열어 주세요.');
+  const fail = () => { if (quiet !== true) toast('여기서는 버튼으로 전체 화면을 켤 수 없어요. 홈 화면에 추가해서 열어 주세요.'); };
   try {
-    if (fsEl()){ if (exit) exit.call(document); }
+    if (fsEl()){ if (quiet !== true && exit) exit.call(document); }
     else if (!req) fail();
     else { const r = req.call(el); if (r && r.then) r.then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} }, fail); }
   } catch (e) { fail(); }
 }
+// 앱 안 브라우저 안내, 아이폰 안내
+const INAPP = window.__inapp || {kind:''};
+if (INAPP.kind){
+  $('inapp').hidden = false;
+  if (INAPP.kind === 'kakao') $('inappText').textContent = '카카오톡 안에서는 전체 화면이 안 돼요. 사파리나 크롬으로 넘어가서 열어 드릴게요.';
+  if (INAPP.kind !== 'kakao' && !INAPP.android) $('inappOpen').hidden = true;   // 아이폰의 다른 앱: 손으로 여는 방법만 안내
+  $('inappOpen').addEventListener('click', () => INAPP.open());
+  $('inappStay').addEventListener('click', () => { $('inapp').hidden = true; });
+}
+if (/iPhone|iPod/i.test(navigator.userAgent || '') && !standalone() && !INAPP.kind) $('iosTip').hidden = false;
 $('btnFull').addEventListener('click', toggleFull);
 ['fullscreenchange', 'webkitfullscreenchange'].forEach(n => document.addEventListener(n, () => { syncSettings(); resize(); }));
 $('settingsClose').addEventListener('click', closeModals);
@@ -1687,7 +1815,12 @@ $('themeSea').addEventListener('click', () => setTheme('sea'));
 $('giftOk').addEventListener('click', closeModals);
 // 메인 페이지의 시작하기 → 이름과 색을 정하는 화면으로
 let freshLogin = false;
-function enterGame(){ if (!renderer) return; initAudio(); showStart(freshLogin); }
+function enterGame(){
+  if (!renderer) return;
+  initAudio();
+  if (document.body.classList.contains('touch') && !standalone()) toggleFull(true);   // 휴대폰·태블릿: 시작하기를 누르는 순간 전체 화면
+  showStart(freshLogin);
+}
 $('btnEnter').addEventListener('click', enterGame);
 // 나가기: 지금까지 한 것은 이름으로 저장해 두고, 처음 화면에서 이름부터 새로 넣어요
 $('btnExit').addEventListener('click', e => { e.currentTarget.blur(); if (!locked()) openModal('confirm'); });
@@ -1699,6 +1832,7 @@ $('exitYes').addEventListener('click', () => {
 });
 $('btnSound').addEventListener('click', () => { initAudio(); S.muted = !S.muted; syncSettings(); save(); tone(660, 0.08, 'triangle', 0.06); });
 $('btnMusic').addEventListener('click', () => { S.music = !S.music; initAudio(); syncSettings(); save(); });
+$('btnHaptic').addEventListener('click', () => { S.haptic = !S.haptic; syncSettings(); save(); buzz(25); });
 // 관리자 모드는 비밀번호를 맞혀야 열려요
 const ADMIN_PASS = '7777';
 let adminOpen = false;
@@ -1719,7 +1853,7 @@ $('btnRebirth').addEventListener('click', () => {
 });
 $('btnReset').addEventListener('click', e => {
   if (!resetArmed){ resetArmed = true; e.currentTarget.textContent = '정말요? 한 번 더 누르면 모두 지워져요'; return; }
-  const keep = {muted:S.muted, name:S.name, face:S.face, body:S.body, hat:S.hat, theme:S.theme, music:S.music}; S = Object.assign(defaults(), keep); W.floor.off = true; save(); teleport(0); closeModals(); toast('처음부터 다시 시작해요!');
+  const keep = {muted:S.muted, name:S.name, face:S.face, body:S.body, hat:S.hat, kind:S.kind, theme:S.theme, themeSet:S.themeSet, music:S.music, haptic:S.haptic}; S = Object.assign(defaults(), keep); W.floor.off = true; save(); teleport(0); closeModals(); toast('처음부터 다시 시작해요!');
 });
 $('btnAdmin').addEventListener('click', () => {
   if (!S.admin){ S.realSpeed = S.speed; S.admin = true; S.speed = S.adminSpeed; toast('관리자 모드 켬! 인피니티 스피드 ' + fmt(S.adminSpeed)); tune([523, 784, 1047], 80); }
